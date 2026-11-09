@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 — 2026-11-09
+
+### Added
+- **Spotify artist genres as the first source.** The client already exposes them through
+  `queryArtistOverview` — that is what Drift's scan uses, and it is why some artists had genres there
+  but nothing in this extension. No third-party request, no rate limit, instant.
+- Source order is now Spotify → MusicBrainz (recording, then artist tags) → stats.fm (album).
+
 ## 1.2.0 — 2026-11-09
 
 ### Added

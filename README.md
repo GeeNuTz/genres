@@ -22,9 +22,10 @@ Windows: `%appdata%\spicetify\Extensions\`.
 
 ## How it works
 
-1. On every track change, the extension asks **MusicBrainz** for the recording by artist + title.
-2. It reads the recording's tags; if the recording has none, it uses the artist's tags.
-   If MusicBrainz has nothing at all, it asks **stats.fm** for the album's genres (coarser, broader).
+1. On every track change it asks **Spotify** for the artist's genres (the same data Drift's scan uses) —
+   instant, no third-party call.
+2. If Spotify has none, it asks **MusicBrainz** for the recording by artist + title, then the artist's tags.
+3. If that is empty too, it asks **stats.fm** for the album's genres (coarser, broader).
 3. Up to four tags are shown, title-cased, cached for 30 days in Spicetify local storage.
 4. Clicking a genre searches Spotify for `The Sound of <genre>` and navigates to the first playlist
    whose name matches, falling back to a search page when there is none.

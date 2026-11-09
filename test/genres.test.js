@@ -22,6 +22,12 @@ const spicetify = {
   LocalStorage: { get: (k) => storage.get(k) ?? null, set: (k, v) => storage.set(k, String(v)) },
   Platform: { History: { push() {} } },
   CosmosAsync: { get: async () => ({ playlists: { items: [{ name: "The Sound of House", uri: "spotify:playlist:abc" }] } }) },
+  GraphQL: {
+    Definitions: { queryArtistOverview: {} },
+    Request: async (def, vars) => ({
+      data: { artistUnion: { profile: { genres: { items: vars.uri.endsWith("sp1") ? [{ name: "uk garage" }] : [] } } } },
+    }),
+  },
   showNotification() {},
 };
 
@@ -73,7 +79,10 @@ if (V.withGenreArea(tpl) !== want) fails.push("withGenreArea: " + V.withGenreAre
 if (V.withGenreArea('"title title" / 1fr') !== '"title title" "genres genres" / 1fr') fails.push("withGenreArea append");
 if (V.withGenreArea(want) !== want) fails.push("withGenreArea is not idempotent");
 
-V.fetchGenres("HD SN", "NoTags", "trk1").then((fallback) => {
+V.fetchGenres("Some Artist", "Some Track", "", "spotify:artist:sp1").then((fromSpotify) => {
+  if (fromSpotify.join(",") !== "Uk Garage") fails.push("spotify source returned " + JSON.stringify(fromSpotify));
+  return V.fetchGenres("HD SN", "NoTags", "trk1");
+}).then((fallback) => {
   if (fallback.join(",") !== "House") fails.push("stats.fm fallback returned " + JSON.stringify(fallback));
   return V.fetchGenres("HD SN", "Alright", "");
 }).then((genres) => {
@@ -81,6 +90,6 @@ V.fetchGenres("HD SN", "NoTags", "trk1").then((fallback) => {
   if (genres[0] !== "House") fails.push("first genre " + genres[0]);
   if (!storage.get("genres:v1")) fails.push("cache not written");
   if (fails.length) { console.error("FAIL:\n" + fails.join("\n")); process.exit(1); }
-  console.log("PASS: genres — MB tags, artist fallback, stats.fm album fallback, cache");
+  console.log("PASS: genres — Spotify first, MB tags, stats.fm fallback, cache");
   process.exit(0);
 }).catch((e) => { console.error("FAIL: fetchGenres threw " + (e.stack || e)); process.exit(1); });
