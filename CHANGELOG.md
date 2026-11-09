@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 — 2026-11-09
+
+### Fixed
+- **Genres were landing above the title and shifting the whole player row.** Ported the v3 layout
+  approach: the now-playing info container is a CSS grid, so the row now declares `grid-area: genres`
+  and the grid template gets a `"genres genres"` line inserted before `"quality quality"` — under the
+  artist, above the quality badge, without moving anything else.
+- Falls back to appending when the container has no grid areas, so it still shows something.
+
 ## 1.0.1 — 2026-11-09
 
 ### Fixed

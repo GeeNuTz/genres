@@ -14,7 +14,7 @@
     return;
   }
 
-  const VERSION = "1.0.1";
+  const VERSION = "1.1.0";
   const TAG = "[Genres]";
   const CACHE_KEY = "genres:v1";
   const TTL = 30 * 86400000;
@@ -94,6 +94,30 @@
   function nowPlayingBar() {
     return document.querySelector('[data-testid="now-playing-bar"]') || document.querySelector("footer");
   }
+  // The v3 module inserts a named grid area instead of appending a child, so the row lands under the
+  // artist and above the quality badge instead of stealing the first cell.
+  const GENRE_AREA = '"genres genres"';
+  const QUALITY_AREA = '"quality quality"';
+  function withGenreArea(template) {
+    const [areas, props] = String(template || "").split("/").map((x) => x.trim());
+    if (!areas) return template;
+    if (areas.includes(GENRE_AREA)) return props ? areas + " / " + props : areas;
+    const next = areas.includes(QUALITY_AREA)
+      ? areas.replace(QUALITY_AREA, GENRE_AREA + " " + QUALITY_AREA)
+      : areas + " " + GENRE_AREA;
+    return props ? next + " / " + props : next;
+  }
+  function infoGrid() {
+    const bar = nowPlayingBar();
+    if (!bar) return null;
+    const pool = [bar, ...bar.querySelectorAll("div")].slice(0, 60);
+    for (const el of pool) {
+      let t = "";
+      try { t = getComputedStyle(el).getPropertyValue("grid-template"); } catch {}
+      if (t && /"title|"quality/.test(t)) return el;
+    }
+    return null;
+  }
   function trackInfoBox() {
     const known = document.querySelector(".main-trackInfo-container") ||
       document.querySelector(".main-nowPlayingWidget-trackInfo");
@@ -139,10 +163,16 @@
       return;
     }
     boxMissLogged = false;
+    const grid = infoGrid();
+    if (grid) {
+      const tpl = getComputedStyle(grid).getPropertyValue("grid-template");
+      if (tpl && !tpl.includes(GENRE_AREA)) grid.style.setProperty("grid-template", withGenreArea(tpl));
+    }
     let row = box.querySelector("." + ROW_CLASS);
     if (!row) {
       row = document.createElement("div");
       row.className = ROW_CLASS;
+      row.style.gridArea = "genres";
       box.appendChild(row);
       log("genre row injected");
     }
@@ -199,6 +229,7 @@
     prettify,
     fetchGenres,
     clearCache: () => { cache = {}; saveCache(); },
+    withGenreArea,
     probe: () => ({
       version: VERSION,
       bar: !!nowPlayingBar(),

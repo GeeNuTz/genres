@@ -58,6 +58,11 @@ if (V.prettify("drum and bass") !== "Drum And Bass") fails.push("prettify: " + V
 if (V.tagsOf({ tags: [{ name: "a" }, { name: "b" }] }).join(",") !== "a,b") fails.push("tagsOf own tags");
 if (V.tagsOf({ tags: [], "artist-credit": [{ artist: { tags: [{ name: "x" }] } }] }).join(",") !== "x") fails.push("tagsOf artist fallback");
 if (V.tagsOf({}).length !== 0) fails.push("tagsOf empty");
+const tpl = '"title title" "quality quality" / 1fr';
+const want = '"title title" "genres genres" "quality quality" / 1fr';
+if (V.withGenreArea(tpl) !== want) fails.push("withGenreArea: " + V.withGenreArea(tpl));
+if (V.withGenreArea('"title title" / 1fr') !== '"title title" "genres genres" / 1fr') fails.push("withGenreArea append");
+if (V.withGenreArea(want) !== want) fails.push("withGenreArea is not idempotent");
 
 V.fetchGenres("HD SN", "Alright").then((genres) => {
   if (genres.length !== 2) fails.push("fetchGenres returned " + JSON.stringify(genres));

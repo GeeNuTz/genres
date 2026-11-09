@@ -1,6 +1,6 @@
 {
-  "version": "1.0.1",
+  "version": "1.1.0",
   "date": "2026-11-09",
   "url": "https://code.vexcited.com/spicetify/genres",
-  "notes": "Find the now-playing info column in current clients; log injection and misses."
+  "notes": "Row is placed by named grid area (genres) exactly like the v3 module."
 }
