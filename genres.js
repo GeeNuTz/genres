@@ -14,7 +14,7 @@
     return;
   }
 
-  const VERSION = "1.0.0";
+  const VERSION = "1.0.1";
   const TAG = "[Genres]";
   const CACHE_KEY = "genres:v1";
   const TTL = 30 * 86400000;
@@ -91,10 +91,24 @@
   }
 
   // ---------------------------------------------------------------- UI
+  function nowPlayingBar() {
+    return document.querySelector('[data-testid="now-playing-bar"]') || document.querySelector("footer");
+  }
   function trackInfoBox() {
-    return document.querySelector(".main-trackInfo-container") ||
-      document.querySelector(".main-nowPlayingWidget-trackInfo") ||
-      document.querySelector("[data-testid='now-playing-widget'] .main-trackInfo-container");
+    const known = document.querySelector(".main-trackInfo-container") ||
+      document.querySelector(".main-nowPlayingWidget-trackInfo");
+    if (known) return known;
+    const bar = nowPlayingBar();
+    if (!bar) return null;
+    const artist = bar.querySelector('a[href^="/artist/"]');
+    if (!artist) return null;
+    // Climb until the container also holds the track title: that is the info column.
+    let el = artist.parentElement;
+    for (let i = 0; i < 6 && el && el !== bar; i++) {
+      if (el.querySelector && el.querySelector('a[href^="/track/"], [data-testid="context-item-info-title"]')) return el;
+      el = el.parentElement;
+    }
+    return artist.parentElement;
   }
 
   async function soundOfUri(genre) {
@@ -115,14 +129,22 @@
     } catch (e) { log("navigate failed", String(e)); }
   }
 
+  let lastGenres = [];
+  let boxMissLogged = false;
   function render(genres) {
+    lastGenres = genres || [];
     const box = trackInfoBox();
-    if (!box) return;
+    if (!box) {
+      if (!boxMissLogged) { boxMissLogged = true; log("now-playing info container not found — retrying"); }
+      return;
+    }
+    boxMissLogged = false;
     let row = box.querySelector("." + ROW_CLASS);
     if (!row) {
       row = document.createElement("div");
       row.className = ROW_CLASS;
       box.appendChild(row);
+      log("genre row injected");
     }
     row.textContent = "";
     if (!genres || !genres.length) { row.style.display = "none"; return; }
@@ -164,11 +186,12 @@
 
   Spicetify.Player.addEventListener("songchange", () => { onSongChange().catch((e) => log("song change", String(e))); });
   onSongChange().catch(() => {});
+  // Spotify re-renders the player bar often; put the row back without re-fetching.
   setInterval(() => {
     const box = trackInfoBox();
-    if (box && !box.querySelector("." + ROW_CLASS) && Spicetify.Player.data && Spicetify.Player.data.item) render([]);
-    if (box && !box.querySelector("." + ROW_CLASS)) onSongChange().catch(() => {});
-  }, 5000);
+    if (!box) return;
+    if (!box.querySelector("." + ROW_CLASS)) render(lastGenres);
+  }, 2000);
 
   window.GenresV2 = {
     version: VERSION,
@@ -176,6 +199,13 @@
     prettify,
     fetchGenres,
     clearCache: () => { cache = {}; saveCache(); },
+    probe: () => ({
+      version: VERSION,
+      bar: !!nowPlayingBar(),
+      box: !!trackInfoBox(),
+      row: !!document.querySelector("." + ROW_CLASS),
+      genres: lastGenres,
+    }),
     log,
   };
   log("loaded v" + VERSION);
