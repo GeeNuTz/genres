@@ -47,10 +47,15 @@ if (/[\u0400-\u04FF]/.test(runtime)) fails.push("genres.js contains Cyrillic");
 if (/\bimport\s|\brequire\(/.test(runtime)) fails.push("genres.js must stay a single file with no imports");
 notes.push("packaging: single file, no imports");
 
-for (const heading of ["## Install", "## How it works", "## Development", "## Credits", "## License"]) {
+for (const heading of ["## Install", "## Using it", "## Data and privacy", "## Development", "## Known bugs", "## Versioning", "## Credits", "## License"]) {
   if (!read("README.md").includes(heading)) fails.push(`README missing section: ${heading}`);
 }
 notes.push("readme: required sections present");
+
+const img = read("README.md").match(/!\[[^\]]*\]\(([^)]+)\)/)?.[1];
+if (!img) fails.push("README has no screenshot");
+else if (!existsSync(join(root, img))) fails.push(`README image missing on disk: ${img}`);
+else notes.push(`screenshot: ${img}`);
 
 function git(args) {
   try { return execSync("git " + args, { cwd: root, stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); }
