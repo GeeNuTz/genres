@@ -24,6 +24,7 @@ Windows: `%appdata%\spicetify\Extensions\`.
 
 1. On every track change, the extension asks **MusicBrainz** for the recording by artist + title.
 2. It reads the recording's tags; if the recording has none, it uses the artist's tags.
+   If MusicBrainz has nothing at all, it asks **stats.fm** for the album's genres (coarser, broader).
 3. Up to four tags are shown, title-cased, cached for 30 days in Spicetify local storage.
 4. Clicking a genre searches Spotify for `The Sound of <genre>` and navigates to the first playlist
    whose name matches, falling back to a search page when there is none.
@@ -33,8 +34,8 @@ tags, and some tags are broad (`rock`, `electronic`). Its public API allows roug
 second, so requests are serialised and answers are cached hard; the first play of a track can take a
 second or two to show a line.
 
-Outbound requests go only to `musicbrainz.org` (and Spotify's own search API for the click-through).
-No account, no analytics.
+Outbound requests go to `musicbrainz.org`, and to `api.stats.fm` only when MusicBrainz has no tags for
+the track. Spotify's own search API is used for the click-through. No account, no analytics.
 
 ## Development
 

@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "date": "2026-11-09",
   "url": "https://code.vexcited.com/spicetify/genres",
-  "notes": "Row is placed by named grid area (genres) exactly like the v3 module."
+  "notes": "stats.fm album genres as fallback when MusicBrainz has no tags."
 }

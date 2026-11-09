@@ -38,8 +38,17 @@ const mbSearch = { recordings: [{ id: "rec-1" }] };
 const mbRecording = { tags: [{ name: "house" }, { name: "deep house" }], "artist-credit": [] };
 global.fetch = async (url) => {
   const u = String(url);
-  if (u.includes("/recording?fmt=json")) return { ok: true, json: async () => mbSearch };
-  if (u.includes("/recording/rec-1")) return { ok: true, json: async () => mbRecording };
+  if (u.includes("musicbrainz.org/ws/2/recording?") && u.includes("NoTags")) return { ok: true, json: async () => ({ recordings: [] }) };
+  if (u.includes("musicbrainz.org/ws/2/recording?fmt=json")) return { ok: true, json: async () => mbSearch };
+  if (u.includes("musicbrainz.org/ws/2/recording/rec-1")) return { ok: true, json: async () => mbRecording };
+  if (u.includes("api.stats.fm/api/v1/search/elastic")) {
+    return { ok: true, json: async () => ({ items: { tracks: [
+      { id: 1, externalIds: { spotify: ["trk1"] }, albums: [{ id: 77 }] },
+    ] } }) };
+  }
+  if (u.includes("api.stats.fm/api/v1/albums/77")) {
+    return { ok: true, json: async () => ({ item: { genres: ["House", "Music"] } }) };
+  }
   return { ok: false, status: 404, json: async () => ({}) };
 };
 
@@ -64,11 +73,14 @@ if (V.withGenreArea(tpl) !== want) fails.push("withGenreArea: " + V.withGenreAre
 if (V.withGenreArea('"title title" / 1fr') !== '"title title" "genres genres" / 1fr') fails.push("withGenreArea append");
 if (V.withGenreArea(want) !== want) fails.push("withGenreArea is not idempotent");
 
-V.fetchGenres("HD SN", "Alright").then((genres) => {
+V.fetchGenres("HD SN", "NoTags", "trk1").then((fallback) => {
+  if (fallback.join(",") !== "House") fails.push("stats.fm fallback returned " + JSON.stringify(fallback));
+  return V.fetchGenres("HD SN", "Alright", "");
+}).then((genres) => {
   if (genres.length !== 2) fails.push("fetchGenres returned " + JSON.stringify(genres));
   if (genres[0] !== "House") fails.push("first genre " + genres[0]);
   if (!storage.get("genres:v1")) fails.push("cache not written");
   if (fails.length) { console.error("FAIL:\n" + fails.join("\n")); process.exit(1); }
-  console.log("PASS: genres — tags, artist fallback, MusicBrainz round-trip, cache");
+  console.log("PASS: genres — MB tags, artist fallback, stats.fm album fallback, cache");
   process.exit(0);
 }).catch((e) => { console.error("FAIL: fetchGenres threw " + (e.stack || e)); process.exit(1); });

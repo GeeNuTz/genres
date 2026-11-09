@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0 — 2026-11-09
+
+### Added
+- **stats.fm fallback.** When MusicBrainz has no tags for a recording, the extension looks the album up
+  on stats.fm and uses its genres (the generic `Music` tag is dropped).
+- The track's Spotify ID is matched against stats.fm's external IDs, so a same-named song cannot
+  contribute wrong genres.
+
+### Why not replace MusicBrainz
+Tested against the live API: stats.fm's `genres` field is empty on artists (even Taylor Swift) and
+absent from tracks — genres live on the **album**, and read as `["Pop", "Music"]`. MusicBrainz has
+finer tags per recording (`Ambient · Deep House · Downtempo · Electronic` for the track we compared).
+So stats.fm is the safety net, not the source.
+
 ## 1.1.0 — 2026-11-09
 
 ### Fixed

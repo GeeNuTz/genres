@@ -14,7 +14,7 @@
     return;
   }
 
-  const VERSION = "1.1.0";
+  const VERSION = "1.2.0";
   const TAG = "[Genres]";
   const CACHE_KEY = "genres:v1";
   const TTL = 30 * 86400000;
@@ -68,7 +68,24 @@
     return null;
   }
 
-  async function fetchGenres(artist, track) {
+  // stats.fm keeps genres on the album, not the track, and its artist.genres field is usually empty.
+  // Used only when MusicBrainz has nothing: broader coverage, coarser labels ("Pop", "Electronic").
+  async function statsFmGenres(artist, track, spotifyTrackId) {
+    const q = encodeURIComponent((track + " " + artist).trim());
+    const found = await queued(() => getJson("https://api.stats.fm/api/v1/search/elastic?type=track&limit=5&query=" + q));
+    const items = (found && found.items && found.items.tracks) || [];
+    const match = items.find((t) => {
+      const ids = (t.externalIds && t.externalIds.spotify) || [];
+      return !spotifyTrackId || ids.includes(spotifyTrackId);
+    });
+    const album = match && match.albums && match.albums[0];
+    if (!album || !album.id) return [];
+    const detail = await queued(() => getJson("https://api.stats.fm/api/v1/albums/" + album.id));
+    const genres = (detail && detail.item && detail.item.genres) || [];
+    return genres.filter((g) => g && g.toLowerCase() !== "music");
+  }
+
+  async function fetchGenres(artist, track, spotifyTrackId) {
     if (!artist || !track) return [];
     const k = cacheKey(artist, track);
     const hit = cache[k];
@@ -80,11 +97,24 @@
       return getJson(url.toString());
     });
     const first = search && search.recordings && search.recordings[0];
-    if (!first || !first.id) { cache[k] = { at: Date.now(), genres: [] }; saveCache(); return []; }
+    if (!first || !first.id) {
+      const fallback = [...new Set(await statsFmGenres(artist, track, spotifyTrackId).catch(() => []))].slice(0, MAX_TAGS);
+      cache[k] = { at: Date.now(), genres: fallback };
+      saveCache();
+      return fallback;
+    }
 
     await wait(1000);
     const rec = await queued(() => getJson(`https://musicbrainz.org/ws/2/recording/${first.id}?inc=tags+artists&fmt=json`));
-    const genres = rec ? [...new Set(tagsOf(rec).map(prettify))].slice(0, MAX_TAGS) : [];
+    let genres = rec ? [...new Set(tagsOf(rec).map(prettify))] : [];
+
+    if (!genres.length) {
+      // MusicBrainz had nothing for this recording — ask stats.fm about the album it belongs to.
+      genres = [...new Set(await statsFmGenres(artist, track, spotifyTrackId).catch(() => []))];
+      if (genres.length) log("musicbrainz empty, stats.fm album genres used");
+    }
+
+    genres = genres.slice(0, MAX_TAGS);
     cache[k] = { at: Date.now(), genres };
     saveCache();
     return genres;
@@ -202,7 +232,7 @@
     const hit = cache[cacheKey(artist, track)];
     if (hit && Date.now() - hit.at < TTL) { render(hit.genres); return; }
     render([]);
-    const genres = await fetchGenres(artist, track).catch(() => []);
+    const genres = await fetchGenres(artist, track, item.uri ? item.uri.split(":").pop() : "").catch(() => []);
     if (token === seq) render(genres);
   }
 
