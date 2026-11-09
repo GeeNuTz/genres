@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.2 — 2026-11-09
+
+### Changed
+- Genre row typography tightened so it reads as metadata, not a second artist line: 11 px, 1.3 line
+  height, 85% opacity, 2 px top margin, ellipsis when it does not fit.
+- Hover shows the full list in a tooltip and underlines only the hovered genre.
+
 ## 1.3.1 — 2026-11-09
 
 ### Added

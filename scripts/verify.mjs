@@ -71,6 +71,7 @@ if (dirty) notes.push(`working tree: ${dirty} uncommitted file(s)`);
 if (!upstream) notes.push("publish state: no origin/main ref");
 else if (Number(behind) > 0) fails.push(`local is ${behind} commit(s) behind origin/main — pull first`);
 else if (Number(ahead) > 0) notes.push(`publish state: ${ahead} commit(s) ahead — ready to publish`);
+else if (dirty) notes.push(`publish state: origin has this commit, but ${dirty} uncommitted file(s) would still be published`);
 else notes.push("publish state: origin identical — nothing new to upload");
 
 console.log("verify — publish gate\n");

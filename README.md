@@ -39,6 +39,7 @@ Windows: `%appdata%\spicetify\Extensions\`.
 |---|---|
 | Player bar, under the artist | The genre line appears once a source answers |
 | Click a genre | Opens *The Sound of <genre>*, or a search page if there is no such playlist |
+| Hover the row | Tooltip shows every genre, even when the line is truncated |
 | Track change | The line clears and refills for the new track |
 | No data anywhere | The line stays hidden |
 

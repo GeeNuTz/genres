@@ -14,7 +14,7 @@
     return;
   }
 
-  const VERSION = "1.3.1";
+  const VERSION = "1.3.2";
   const TAG = "[Genres]";
   const CACHE_KEY = "genres:v1";
   const TTL = 30 * 86400000;
@@ -237,6 +237,7 @@
     row.textContent = "";
     if (!genres || !genres.length) { row.style.display = "none"; return; }
     row.style.display = "";
+    row.title = genres.join(", ");
     genres.forEach((g, i) => {
       if (i) { const sep = document.createElement("span"); sep.textContent = " · "; row.appendChild(sep); }
       const a = document.createElement("a");
@@ -268,9 +269,10 @@
 
   const style = document.createElement("style");
   style.textContent = `
-    .genres-v2-row{font-size:11px;line-height:1.5;color:var(--spice-subtext);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
-    .genres-v2-item{color:var(--spice-subtext);text-decoration:none;cursor:pointer;}
-    .genres-v2-item:hover{color:var(--spice-text);text-decoration:underline;}
+    .genres-v2-row{font-size:11px;line-height:1.3;letter-spacing:.01em;color:var(--spice-subtext);opacity:.85;
+      margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+    .genres-v2-item{color:inherit;text-decoration:none;cursor:pointer;transition:color .12s ease;}
+    .genres-v2-item:hover{color:var(--spice-text);text-decoration:underline;text-underline-offset:2px;}
   `;
   document.head.appendChild(style);
 
