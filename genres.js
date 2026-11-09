@@ -14,7 +14,7 @@
     return;
   }
 
-  const VERSION = "1.3.0";
+  const VERSION = "1.3.1";
   const TAG = "[Genres]";
   const CACHE_KEY = "genres:v1";
   const TTL = 30 * 86400000;
@@ -99,6 +99,29 @@
     return genres.filter((g) => g && g.toLowerCase() !== "music");
   }
 
+  async function musicBrainzGenres(artist, track) {
+    const search = await queued(() => {
+      const url = new URL("https://musicbrainz.org/ws/2/recording?fmt=json&limit=1");
+      url.searchParams.set("query", 'recording:"' + track + '" AND artist:"' + artist + '"');
+      return getJson(url.toString());
+    });
+    const first = search && search.recordings && search.recordings[0];
+    if (!first || !first.id) return [];
+    await wait(1000);
+    const rec = await queued(() => getJson(`https://musicbrainz.org/ws/2/recording/${first.id}?inc=tags+artists&fmt=json`));
+    return rec ? [...new Set(tagsOf(rec).map(prettify))] : [];
+  }
+
+  // Artist-level tags: covers artists whose recordings are untagged but who exist in MusicBrainz.
+  async function musicBrainzArtistGenres(artist) {
+    const search = await queued(() => getJson("https://musicbrainz.org/ws/2/artist?fmt=json&limit=1&query=" + encodeURIComponent('artist:"' + artist + '"')));
+    const first = search && search.artists && search.artists[0];
+    if (!first || !first.id) return [];
+    await wait(1000);
+    const detail = await queued(() => getJson(`https://musicbrainz.org/ws/2/artist/${first.id}?inc=tags&fmt=json`));
+    return ((detail && detail.tags) || []).map((t) => t && t.name).filter(Boolean);
+  }
+
   async function fetchGenres(artist, track, spotifyTrackId, artistUri) {
     if (!artist || !track) return [];
     const k = cacheKey(artist, track);
@@ -107,37 +130,19 @@
 
     // 1) Spotify's own tags for the artist — instant, no rate limit, no third party.
     const own = await spotifyGenres(artistUri);
-    if (own.length) {
-      const genres = [...new Set(own.map(prettify))].slice(0, MAX_TAGS);
-      cache[k] = { at: Date.now(), genres };
-      saveCache();
-      return genres;
-    }
+    let genres = [...new Set(own.map(prettify))];
 
-    const search = await queued(() => {
-      const url = new URL("https://musicbrainz.org/ws/2/recording?fmt=json&limit=1");
-      url.searchParams.set("query", 'recording:"' + track + '" AND artist:"' + artist + '"');
-      return getJson(url.toString());
-    });
-    const first = search && search.recordings && search.recordings[0];
-    if (!first || !first.id) {
-      const fallback = [...new Set(await statsFmGenres(artist, track, spotifyTrackId).catch(() => []))].slice(0, MAX_TAGS);
-      cache[k] = { at: Date.now(), genres: fallback };
-      saveCache();
-      return fallback;
-    }
+    // 2) MusicBrainz: the recording, then the artist entry.
+    if (!genres.length) genres = await musicBrainzGenres(artist, track).catch(() => []);
+    if (!genres.length) genres = (await musicBrainzArtistGenres(artist).catch(() => [])).map(prettify);
 
-    await wait(1000);
-    const rec = await queued(() => getJson(`https://musicbrainz.org/ws/2/recording/${first.id}?inc=tags+artists&fmt=json`));
-    let genres = rec ? [...new Set(tagsOf(rec).map(prettify))] : [];
-
+    // 3) stats.fm: the album the track belongs to.
     if (!genres.length) {
-      // MusicBrainz had nothing for this recording — ask stats.fm about the album it belongs to.
       genres = [...new Set(await statsFmGenres(artist, track, spotifyTrackId).catch(() => []))];
-      if (genres.length) log("musicbrainz empty, stats.fm album genres used");
+      if (genres.length) log("fallback: stats.fm album genres used");
     }
 
-    genres = genres.slice(0, MAX_TAGS);
+    genres = [...new Set(genres)].slice(0, MAX_TAGS);
     cache[k] = { at: Date.now(), genres };
     saveCache();
     return genres;
@@ -284,6 +289,23 @@
     prettify,
     fetchGenres,
     spotifyGenres,
+    musicBrainzGenres,
+    musicBrainzArtistGenres,
+    statsFmGenres,
+    diagnose: async () => {
+      const item = Spicetify.Player.data && Spicetify.Player.data.item;
+      const artist = (item && item.artists && item.artists[0] && item.artists[0].name) || "";
+      const artistUri = (item && item.artists && item.artists[0] && item.artists[0].uri) || "";
+      const track = (item && item.name) || "";
+      const trackId = item && item.uri ? item.uri.split(":").pop() : "";
+      return {
+        track, artist, artistUri,
+        spotify: await spotifyGenres(artistUri).catch(() => []),
+        musicbrainz: await musicBrainzGenres(artist, track).catch(() => []),
+        musicbrainzArtist: await musicBrainzArtistGenres(artist).catch(() => []),
+        statsfm: await statsFmGenres(artist, track, trackId).catch(() => []),
+      };
+    },
     clearCache: () => { cache = {}; saveCache(); },
     withGenreArea,
     probe: () => ({

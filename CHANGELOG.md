@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.1 — 2026-11-09
+
+### Added
+- **MusicBrainz artist-tag fallback** — for artists whose recordings are untagged but who have an artist
+  entry with tags.
+- **`GenresV2.diagnose()`** — returns what each source says for the current track:
+  `{ track, artist, spotify, musicbrainz, musicbrainzArtist, statsfm }`. No more guessing which path
+  returned nothing.
+
 ## 1.3.0 — 2026-11-09
 
 ### Added
