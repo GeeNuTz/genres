@@ -1,0 +1,6 @@
+{
+  "version": "1.0.0",
+  "date": "2026-11-09",
+  "url": "https://code.vexcited.com/spicetify/genres",
+  "notes": "v2 port: MusicBrainz genres in the player bar, click through to The Sound of <genre>."
+}

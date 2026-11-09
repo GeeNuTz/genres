@@ -1,0 +1,14 @@
+{
+  "name": "spicetify-genres-v2",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Show the playing track's genres in the player bar (v2 port of the Spicetify v3 Genres module)",
+  "license": "MIT",
+  "main": "genres.js",
+  "scripts": {
+    "check": "node --check genres.js",
+    "test": "node --check genres.js && node test/genres.test.js",
+    "verify": "node scripts/verify.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

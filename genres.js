@@ -1,0 +1,182 @@
+// Genres — show the playing track's genres in the player bar, click through to "The Sound of <genre>".
+//
+// Port of the Spicetify v3 "Genres" module (MIT — Vexcited, Tetrax-10, Golevka2001:
+// https://code.vexcited.com/spicetify/genres) to the v2 extension API, so it runs without
+// the modular runtime. Genres come from MusicBrainz tags; the click target is a Spotify search.
+
+(function Genres() {
+  "use strict";
+
+  if (!(window.Spicetify && Spicetify.Player && Spicetify.LocalStorage && Spicetify.Platform)) {
+    Genres.tries = (Genres.tries || 0) + 1;
+    if (Genres.tries > 100) return;
+    setTimeout(Genres, 300);
+    return;
+  }
+
+  const VERSION = "1.0.0";
+  const TAG = "[Genres]";
+  const CACHE_KEY = "genres:v1";
+  const TTL = 30 * 86400000;
+  const MAX_TAGS = 4;
+  const ROW_CLASS = "genres-v2-row";
+
+  const log = (...a) => console.log(TAG, ...a);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  let cache = {};
+  try { cache = JSON.parse(Spicetify.LocalStorage.get(CACHE_KEY) || "{}") || {}; } catch {}
+
+  function saveCache() {
+    const now = Date.now();
+    for (const k of Object.keys(cache)) if (!cache[k] || now - cache[k].at > TTL) delete cache[k];
+    try { Spicetify.LocalStorage.set(CACHE_KEY, JSON.stringify(cache)); } catch {}
+  }
+
+  const cacheKey = (artist, track) => (artist + "\u0000" + track).toLowerCase();
+
+  function prettify(name) {
+    return String(name || "").trim().replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
+  // Recording tags first; artists often carry the genre when the recording has none.
+  function tagsOf(recording) {
+    const own = (recording && recording.tags) || [];
+    if (own.length) return own.map((t) => t && t.name).filter(Boolean);
+    const credit = (recording && recording["artist-credit"]) || [];
+    const artist = credit[0] && credit[0].artist;
+    return ((artist && artist.tags) || []).map((t) => t && t.name).filter(Boolean);
+  }
+
+  // MusicBrainz asks for one request per second per client; keep calls serialised.
+  let chain = Promise.resolve();
+  function queued(fn) {
+    const run = chain.then(fn, fn);
+    chain = run.catch(() => {});
+    return run;
+  }
+
+  async function getJson(url) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch(url, { headers: { Accept: "application/json" } });
+        if (res.ok) return await res.json();
+        if (res.status !== 429 && res.status !== 503) return null;
+      } catch (e) { log("request failed", String(e)); }
+      await wait(1000);
+    }
+    return null;
+  }
+
+  async function fetchGenres(artist, track) {
+    if (!artist || !track) return [];
+    const k = cacheKey(artist, track);
+    const hit = cache[k];
+    if (hit && Date.now() - hit.at < TTL) return hit.genres;
+
+    const search = await queued(() => {
+      const url = new URL("https://musicbrainz.org/ws/2/recording?fmt=json&limit=1");
+      url.searchParams.set("query", 'recording:"' + track + '" AND artist:"' + artist + '"');
+      return getJson(url.toString());
+    });
+    const first = search && search.recordings && search.recordings[0];
+    if (!first || !first.id) { cache[k] = { at: Date.now(), genres: [] }; saveCache(); return []; }
+
+    await wait(1000);
+    const rec = await queued(() => getJson(`https://musicbrainz.org/ws/2/recording/${first.id}?inc=tags+artists&fmt=json`));
+    const genres = rec ? [...new Set(tagsOf(rec).map(prettify))].slice(0, MAX_TAGS) : [];
+    cache[k] = { at: Date.now(), genres };
+    saveCache();
+    return genres;
+  }
+
+  // ---------------------------------------------------------------- UI
+  function trackInfoBox() {
+    return document.querySelector(".main-trackInfo-container") ||
+      document.querySelector(".main-nowPlayingWidget-trackInfo") ||
+      document.querySelector("[data-testid='now-playing-widget'] .main-trackInfo-container");
+  }
+
+  async function soundOfUri(genre) {
+    try {
+      const q = encodeURIComponent("The Sound of " + genre);
+      const data = await Spicetify.CosmosAsync.get("https://api.spotify.com/v1/search?type=playlist&limit=1&q=" + q);
+      const item = data && data.playlists && data.playlists.items && data.playlists.items[0];
+      if (item && item.name && /the sound of/i.test(item.name)) return item.uri;
+    } catch (e) { log("playlist search failed", String(e)); }
+    return null;
+  }
+
+  async function openSoundOf(genre) {
+    const uri = await soundOfUri(genre);
+    try {
+      if (uri) Spicetify.Platform.History.push("/playlist/" + uri.split(":").pop());
+      else Spicetify.Platform.History.push("/search/" + encodeURIComponent("The Sound of " + genre));
+    } catch (e) { log("navigate failed", String(e)); }
+  }
+
+  function render(genres) {
+    const box = trackInfoBox();
+    if (!box) return;
+    let row = box.querySelector("." + ROW_CLASS);
+    if (!row) {
+      row = document.createElement("div");
+      row.className = ROW_CLASS;
+      box.appendChild(row);
+    }
+    row.textContent = "";
+    if (!genres || !genres.length) { row.style.display = "none"; return; }
+    row.style.display = "";
+    genres.forEach((g, i) => {
+      if (i) { const sep = document.createElement("span"); sep.textContent = " · "; row.appendChild(sep); }
+      const a = document.createElement("a");
+      a.className = "genres-v2-item";
+      a.textContent = g;
+      a.href = "#";
+      a.title = "Play “The Sound of " + g + "”";
+      a.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); openSoundOf(g); });
+      row.appendChild(a);
+    });
+  }
+
+  // ---------------------------------------------------------------- wiring
+  let seq = 0;
+  async function onSongChange() {
+    const item = Spicetify.Player.data && Spicetify.Player.data.item;
+    if (!item) return;
+    const track = item.name || "";
+    const artist = (item.artists && item.artists[0] && item.artists[0].name) || "";
+    const token = ++seq;
+    const hit = cache[cacheKey(artist, track)];
+    if (hit && Date.now() - hit.at < TTL) { render(hit.genres); return; }
+    render([]);
+    const genres = await fetchGenres(artist, track).catch(() => []);
+    if (token === seq) render(genres);
+  }
+
+  const style = document.createElement("style");
+  style.textContent = `
+    .genres-v2-row{font-size:11px;line-height:1.5;color:var(--spice-subtext);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+    .genres-v2-item{color:var(--spice-subtext);text-decoration:none;cursor:pointer;}
+    .genres-v2-item:hover{color:var(--spice-text);text-decoration:underline;}
+  `;
+  document.head.appendChild(style);
+
+  Spicetify.Player.addEventListener("songchange", () => { onSongChange().catch((e) => log("song change", String(e))); });
+  onSongChange().catch(() => {});
+  setInterval(() => {
+    const box = trackInfoBox();
+    if (box && !box.querySelector("." + ROW_CLASS) && Spicetify.Player.data && Spicetify.Player.data.item) render([]);
+    if (box && !box.querySelector("." + ROW_CLASS)) onSongChange().catch(() => {});
+  }, 5000);
+
+  window.GenresV2 = {
+    version: VERSION,
+    tagsOf,
+    prettify,
+    fetchGenres,
+    clearCache: () => { cache = {}; saveCache(); },
+    log,
+  };
+  log("loaded v" + VERSION);
+})();
