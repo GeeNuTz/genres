@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.3.3 — 2026-11-11
+
+### Fixed
+- **Blank row on clients where 1.3.2 did nothing.** The load guard no longer requires
+  `Spicetify.Platform`, `Spicetify.LocalStorage` or `Spicetify.GraphQL`; only `Spicetify.Player` is
+  mandatory now. Storage falls back to the window's `localStorage` and then to memory, navigation
+  degrades with a warning, and the artist-overview query is registered from its persisted hash when
+  the client does not predefine it.
+- The player bar is found through four selectors (`now-playing-bar` test id, `Root__now-playing-bar`,
+  `main-nowPlayingBar-nowPlayingBar`, `footer`) instead of two.
+- The genre row is no longer tied to the `title`/`quality` grid areas. When the info column is a flex
+  column — older builds and some themes — the row is added as a full-width line instead of a grid item
+  that can end up hidden.
+- Track changes are also detected by a 1.5 s poll, not only by the `songchange` event.
+
+### Changed
+- Lookup requests time out after 8 s and MusicBrainz calls are spaced at 1.1 s, so one stalled request
+  cannot block every later lookup.
+- Empty answers are cached for a day instead of 30 days: a rate-limited or offline first attempt no
+  longer blanks a track for a month.
+- `GenresV2.probe()` now reports the Spicetify version, which optional APIs were detected, and whether
+  the bar/container/grid/row were found — the fastest way to debug a machine-specific failure.
+- `prettify()` is Unicode-aware.
+
 ## 1.3.2 — 2026-11-09
 
 ### Changed

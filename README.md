@@ -33,6 +33,27 @@ extension only loads at startup — that is, by far, the most common reason for 
 
 Windows: `%appdata%\spicetify\Extensions\`.
 
+## Compatibility
+
+Written against Spicetify 2.46.4 / Spotify 1.2.95, but it does not assume that build. `Spicetify.Player`
+is the only hard requirement; everything else is probed and has a fallback:
+
+| Assumption | If it does not hold |
+|---|---|
+| `Spicetify.LocalStorage` | falls back to the window's `localStorage`, then to a memory-only cache |
+| `Spicetify.GraphQL` / `queryArtistOverview` | the fast source is skipped; MusicBrainz and stats.fm still answer |
+| the client predefines the artist-overview query | it is registered from its persisted hash; if that is rejected, the fallbacks run |
+| `Spicetify.Platform.History` | a genre click logs a warning instead of throwing |
+| `[data-testid="now-playing-bar"]` | falls back to `.Root__now-playing-bar`, `.main-nowPlayingBar-nowPlayingBar`, `footer` |
+| the info column's grid has `title`/`quality` areas | the row is appended as a full-width line instead of a grid item |
+| the `songchange` event fires | a 1.5 s poll detects track changes too |
+
+If the row does not appear, that is the machine-specific part: open DevTools (`Ctrl+Shift+I`) and run
+`GenresV2.probe()`. It reports the Spicetify version, which optional APIs were detected, whether the
+bar, info container, grid and row were found, the row's measured size (a zero height means the theme is
+clipping it) and what was last rendered. `GenresV2.diagnose()` reports what each of the four sources
+returns for the current track.
+
 ## Using it
 
 | Area | What happens |
@@ -72,6 +93,8 @@ displayed, in the order the source returned them. Cached answers are dropped aft
 - **Odd row placement after a client update** is possible: the row is placed by the player bar's grid
   areas. If Spotify changes that grid, the row falls back to appending and may look misplaced.
 - **The row is absent in the mini player** — it targets the main now-playing bar.
+- **A theme can clip it.** The row is a normal child of the info column; a theme that sets a fixed
+  height or `overflow: hidden` on that column can hide it. That is a theme problem, not a data problem.
 
 ## Data and privacy
 
@@ -94,13 +117,13 @@ npm run verify  # publish gate: tests, version consistency, secret scan, single 
 
 | Suite | Covers |
 |---|---|
-| `test/genres.test.js` | MusicBrainz tag shapes, artist fallback, stats.fm album fallback, grid-area math |
+| `test/genres.test.js` | modern client, legacy client without GraphQL/LocalStorage/Platform, missing bar, corrupt cache, tag and grid helpers |
 
 The extension runs against a mock `Spicetify` in Node — no Spotify and no browser needed.
 
 ## Versioning
 
-`1.3.1` is the current base build. `genres.js` carries `VERSION`, mirrored in `version.json` and the top
+`1.3.3` is the current base build. `genres.js` carries `VERSION`, mirrored in `version.json` and the top
 of `CHANGELOG.md`; the publish gate fails if they disagree.
 
 ## Credits

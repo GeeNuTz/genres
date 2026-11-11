@@ -1,6 +1,6 @@
 {
-  "version": "1.3.2",
-  "date": "2026-11-09",
+  "version": "1.3.3",
+  "date": "2026-11-11",
   "url": "https://code.vexcited.com/spicetify/genres",
-  "notes": "Tighter genre row: smaller, dimmer, ellipsis, full list on hover."
+  "notes": "Runs on older/newer clients: optional APIs, player-bar fallbacks, request timeouts, 1-day negative cache."
 }
