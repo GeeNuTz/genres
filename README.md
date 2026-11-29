@@ -126,7 +126,7 @@ The extension runs against a mock `Spicetify` in Node — no Spotify and no brow
 `1.3.3` is the current base build. `genres.js` carries `VERSION`, mirrored in `version.json` and the top
 of `CHANGELOG.md`; the publish gate fails if they disagree.
 
-## Credits
+## Credits & thanks
 
 Ported from the Spicetify **v3 “Genres” module** by **Vexcited**, **Tetrax-10** and **Golevka2001** —
 [code.vexcited.com/spicetify/genres](https://code.vexcited.com/spicetify/genres), MIT licensed. The
@@ -137,6 +137,9 @@ This v2 port: **GeeNuTz**.
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md).
+
+Thanks to Vexcited and the Genres v3 contributors for the original module and its MIT licence, and to
+MusicBrainz and stats.fm for the fallback data that keeps the row honest when Spotify has no answer.
 
 ## License
 
