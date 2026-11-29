@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.4 — 2026-11-29
+
+### Changed
+- **README screenshot replaced with a real capture.** The previous hero image was a mock; the new
+  one is the actual player-bar line (title, artist, genre tags, Lossless) from the running client.
+- No code change.
+
 ## 1.3.3 — 2026-11-11
 
 ### Fixed

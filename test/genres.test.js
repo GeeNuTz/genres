@@ -6,6 +6,8 @@ const path = require("path");
 const vm = require("vm");
 
 const SRC = fs.readFileSync(path.join(__dirname, "..", "genres.js"), "utf8");
+// compare against the manifest instead of a literal, so a release bump is one edit, not two
+const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
 const fails = [];
 const ok = (name, cond, detail) => { if (!cond) fails.push(name + (detail ? " — " + detail : "")); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -166,7 +168,7 @@ async function main() {
     await sleep(60);
     const p = V.probe();
     ok("modern: ready", V.ready === true);
-    ok("modern: version", V.version === "1.3.3", V.version);
+    ok("modern: version matches package.json", V.version === PKG.version, V.version);
     ok("modern: spicetify version", p.spicetify === "2.46.4", p.spicetify);
     ok("modern: storage", p.providers.storage === "Spicetify.LocalStorage", p.providers.storage);
     ok("modern: graphql", p.providers.graphql === true);

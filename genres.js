@@ -14,7 +14,7 @@
   "use strict";
 
   const TAG = "[Genres]";
-  const VERSION = "1.3.3";
+  const VERSION = "1.3.4";
   const CACHE_KEY = "genres:v1";
   const TTL = 30 * 86400000;
   const EMPTY_TTL = 86400000;
