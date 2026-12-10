@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.4.0] - 2026-12-10
+
+### 🚀 Upgrades & New Features
+- **Update card.** Genres checks its repository for a newer build on start and every six hours, then shows the
+  version, the changelog highlights and **Update now** / **Later** / release page.
+- **Clean hot swap.** `GenresV2.stop()` removes the player-bar row, the poll timer and the songchange listener, so
+  *Update now* replaces the running instance instead of stacking a second one.
+
+### 🐛 Bug Fixes & Corrections
+- None in this release.
+
+### 🔌 Addons & Extensions
+- Nothing new.
+
+### 🛠️ Maintenance & Refactoring
+- The poll interval and the songchange listener are now stored, which is what makes the teardown possible.
+- Repository is public, so the client can read its own version and changelog without a token.
+
+### 🤝 Credits & Acknowledgments
+- **Spicetify** — extension API and notification helper.
+- **Listening Stats** — the update-card pattern this follows.
+
 ## [1.3.4] - 2026-11-29
 
 ### Changed

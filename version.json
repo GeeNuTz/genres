@@ -1,6 +1,6 @@
 {
-  "version": "1.3.4",
-  "date": "2026-11-29",
+  "version": "1.4.0",
+  "date": "2026-12-10",
   "url": "https://code.vexcited.com/spicetify/genres",
-  "notes": "Runs on older/newer clients: optional APIs, player-bar fallbacks, request timeouts, 1-day negative cache."
+  "notes": "Update card: checks the repository for a newer build and offers Update now / Later."
 }

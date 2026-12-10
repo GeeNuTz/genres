@@ -14,7 +14,7 @@
   "use strict";
 
   const TAG = "[Genres]";
-  const VERSION = "1.3.4";
+  const VERSION = "1.4.0";
   const CACHE_KEY = "genres:v1";
   const TTL = 30 * 86400000;
   const EMPTY_TTL = 86400000;
@@ -486,10 +486,11 @@
       } catch (e) { log("poll", String(e)); }
     }
 
+    const onSongChangeListener = () => { onSongChange().catch((e) => log("song change", String(e))); };
     if (typeof S.Player.addEventListener === "function") {
-      S.Player.addEventListener("songchange", () => { onSongChange().catch((e) => log("song change", String(e))); });
+      S.Player.addEventListener("songchange", onSongChangeListener);
     }
-    setInterval(tick, 1500);
+    const pollId = setInterval(tick, 1500);
     onSongChange().catch(() => {});
 
     // ---------------------------------------------------------------- public API
@@ -547,10 +548,177 @@
         };
       },
       log,
+      stop() {
+        try { clearInterval(pollId); } catch {}
+        try {
+          if (typeof S.Player.removeEventListener === "function") S.Player.removeEventListener("songchange", onSongChangeListener);
+        } catch {}
+        try { const row = document.querySelector("." + ROW_CLASS); if (row) row.remove(); } catch {}
+        try { delete window.GenresV2; } catch { window.GenresV2 = undefined; }
+      },
     };
     Object.assign(window.GenresV2, publicApi);
     log("loaded v" + VERSION);
   }
 
   boot();
+})();
+
+// ---------------------------------------------------------------- update card
+// Checks the repository for a newer build and asks what to do — "Update now" swaps
+// this instance for the new one in the running client; "Later" hides that version.
+// The daily systemd/launchd/Task-Scheduler timer writes the same file to disk, so the
+// next launch is already current either way.
+(function GenresUpdate() {
+  "use strict";
+  const TAG = "[Genres·update]";
+  const REPO = "GeeNuTz/genres";
+  const FILE = "genres.js";
+  const NOTES = "CHANGELOG.md";
+  const RAW = "https://raw.githubusercontent.com/" + REPO + "/main/";
+  const PAGE = "https://github.com/" + REPO + "/releases";
+  const CHECK_EVERY = 6 * 3600 * 1000;
+  const KEY_SEEN = "genres:updateSeen:v2";
+  const KEY_CHECKED = "genres:updateChecked:v2";
+
+  const ls = {
+    get(k) { try { return window.Spicetify?.LocalStorage?.get(k) ?? localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { if (window.Spicetify?.LocalStorage?.set) { window.Spicetify.LocalStorage.set(k, v); } else { localStorage.setItem(k, v); } } catch {} },
+  };
+
+  const ver = (v) => String(v).split(".").map((n) => parseInt(n, 10) || 0);
+  function newer(a, b) {
+    const x = ver(a), y = ver(b);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) {
+      const d = (x[i] || 0) - (y[i] || 0);
+      if (d) return d > 0;
+    }
+    return false;
+  }
+
+  async function text(url) {
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.text();
+  }
+
+  function notesFor(md, version) {
+    const head = new RegExp("^## \\[?" + version.replace(/\./g, "\\.") + "\\]?[^\\n]*$", "m");
+    const m = head.exec(md);
+    if (!m) return [];
+    const rest = md.slice(m.index + m[0].length);
+    const next = rest.search(/^## /m);
+    const body = next === -1 ? rest : rest.slice(0, next);
+    return body.split("\n")
+      .map((l) => l.replace(/^###\s*/, "").trim())
+      .filter((l) => l && !/^[🚀🐛🔌🛠️🤝]/.test(l))
+      .map((l) => l.replace(/^[-*]\s*/, "").replace(/\*\*/g, ""))
+      .slice(0, 6);
+  }
+
+  function el(tag, style, textContent) {
+    const n = document.createElement(tag);
+    if (style) Object.assign(n.style, style);
+    if (textContent != null) n.textContent = textContent;
+    return n;
+  }
+
+  function show(version, notes) {
+    const old = document.getElementById("genres-update-card");
+    if (old) old.remove();
+
+    const overlay = el("div", {
+      position: "fixed", inset: "0", zIndex: 99999, display: "flex",
+      alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,.55)",
+      fontFamily: "inherit",
+    });
+    overlay.id = "genres-update-card";
+
+    const card = el("div", {
+      width: "min(440px, 92vw)", background: "#14161c", color: "#f2f5f9",
+      borderRadius: "14px", padding: "20px 22px", boxShadow: "0 24px 60px rgba(0,0,0,.55)",
+      border: "1px solid rgba(255,255,255,.08)",
+    });
+
+    const title = el("div", { fontSize: "19px", fontWeight: "700", color: "#5cf2a8", marginBottom: "2px" },
+      "Genres " + version + " is out");
+    const sub = el("div", { opacity: ".7", fontSize: "12px", marginBottom: "12px" },
+      "You are running " + (window.GenresV2?.version || "?") + ".");
+
+    card.appendChild(title);
+    card.appendChild(sub);
+
+    if (notes.length) {
+      const list = el("div", { fontSize: "13px", lineHeight: "1.5", marginBottom: "14px", color: "#cfd6e2" });
+      for (const n of notes) {
+        const row = el("div", { marginBottom: "5px" }, "• " + n);
+        list.appendChild(row);
+      }
+      card.appendChild(list);
+    }
+
+    const buttons = el("div", { display: "flex", gap: "8px", justifyContent: "flex-end", marginTop: "6px" });
+
+    const later = el("button", {
+      padding: "7px 14px", borderRadius: "8px", border: "1px solid rgba(255,255,255,.18)",
+      background: "transparent", color: "#cfd6e2", cursor: "pointer", fontSize: "13px",
+    }, "Later");
+    later.onclick = () => { ls.set(KEY_SEEN, version); overlay.remove(); };
+
+    const openBtn = el("button", {
+      padding: "7px 14px", borderRadius: "8px", border: "1px solid rgba(255,255,255,.18)",
+      background: "transparent", color: "#cfd6e2", cursor: "pointer", fontSize: "13px",
+    }, "Release notes");
+    openBtn.onclick = () => { try { window.open(PAGE, "_blank"); } catch {} };
+
+    const now = el("button", {
+      padding: "7px 16px", borderRadius: "8px", border: "0", background: "#5cf2a8",
+      color: "#08120c", cursor: "pointer", fontSize: "13px", fontWeight: "700",
+    }, "Update now");
+    now.onclick = async () => {
+      now.textContent = "Updating…";
+      now.disabled = true;
+      try {
+        const src = await text(RAW + FILE);
+        try { window.GenresV2?.stop?.(); } catch {}
+        (0, eval)(src);
+        ls.set(KEY_SEEN, version);
+        overlay.remove();
+        try { window.Spicetify?.showNotification?.("Genres " + version + " loaded — the updater writes it to disk for next launch", false); } catch {}
+      } catch (e) {
+        now.textContent = "Update failed — try later";
+        console.warn(TAG, "update failed", e);
+        setTimeout(() => overlay.remove(), 2500);
+      }
+    };
+
+    buttons.appendChild(openBtn);
+    buttons.appendChild(later);
+    buttons.appendChild(now);
+    card.appendChild(buttons);
+    overlay.appendChild(card);
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+  }
+
+  async function check() {
+    const current = window.GenresV2?.version;
+    if (!current) return;
+    const last = parseInt(ls.get(KEY_CHECKED) || "0", 10) || 0;
+    if (Date.now() - last < CHECK_EVERY) return;
+    ls.set(KEY_CHECKED, String(Date.now()));
+    try {
+      const src = await text(RAW + FILE);
+      const m = src.match(/VERSION\s*=\s*"([0-9.]+)"/);
+      if (!m || !newer(m[1], current)) return;
+      const version = m[1];
+      if (ls.get(KEY_SEEN) === version) return;
+      const notes = notesFor(await text(RAW + NOTES).catch(() => ""), version);
+      show(version, notes);
+    } catch (e) { console.warn(TAG, "check failed", e); }
+  }
+
+  try { window.GenresUpdateCheck = check; } catch {}
+  setTimeout(check, 8000);
+  setInterval(check, CHECK_EVERY);
 })();
