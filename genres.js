@@ -14,7 +14,7 @@
   "use strict";
 
   const TAG = "[Genres]";
-  const VERSION = "1.4.0";
+  const VERSION = "1.4.1";
   const CACHE_KEY = "genres:v1";
   const TTL = 30 * 86400000;
   const EMPTY_TTL = 86400000;
@@ -702,6 +702,7 @@
   }
 
   async function check() {
+  if (typeof document === "undefined" || typeof document.createElement !== "function" || !document.body) return;
     const current = window.GenresV2?.version;
     if (!current) return;
     const last = parseInt(ls.get(KEY_CHECKED) || "0", 10) || 0;

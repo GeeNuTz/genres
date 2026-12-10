@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "date": "2026-12-10",
   "url": "https://code.vexcited.com/spicetify/genres",
-  "notes": "Update card: checks the repository for a newer build and offers Update now / Later."
+  "notes": "Update check no longer runs where there is no DOM (tests/CI)."
 }

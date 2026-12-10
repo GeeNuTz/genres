@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.4.1] - 2026-12-10
+
+### 🐛 Bug Fixes & Corrections
+- **The update check no longer runs outside a browser.** It now returns immediately when `document.body` does not
+  exist, which is the case in the test harness — the genre test that asserts "no network call when Spotify already
+  knows the genre" was failing in CI because of one stray fetch.
+
+### 🚀 Upgrades & New Features
+- None in this release.
+
+### 🔌 Addons & Extensions
+- Nothing new.
+
+### 🛠️ Maintenance & Refactoring
+- Guard added in one place per file, before any scheduling.
+
+### 🤝 Credits & Acknowledgments
+- **GitHub Actions** — caught it on the first run after 1.2.0 / 1.4.0 shipped.
+
 ## [1.4.0] - 2026-12-10
 
 ### 🚀 Upgrades & New Features
