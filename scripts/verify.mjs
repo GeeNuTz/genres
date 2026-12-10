@@ -20,7 +20,7 @@ try {
 
 const version = read("genres.js").match(/const VERSION = "([\d.]+)"/)?.[1];
 const vjson = JSON.parse(read("version.json")).version;
-const changelog = read("CHANGELOG.md").match(/^## ([\d.]+)/m)?.[1];
+const changelog = read("CHANGELOG.md").match(/^## \[?([\d.]+)\]?/m)?.[1];
 if (!version) fails.push("VERSION missing");
 if (version !== vjson) fails.push(`version genres.js=${version} vs version.json=${vjson}`);
 if (version !== changelog) fails.push(`version genres.js=${version} vs CHANGELOG=${changelog}`);
@@ -47,7 +47,7 @@ if (/[\u0400-\u04FF]/.test(runtime)) fails.push("genres.js contains Cyrillic");
 if (/\bimport\s|\brequire\(/.test(runtime)) fails.push("genres.js must stay a single file with no imports");
 notes.push("packaging: single file, no imports");
 
-for (const heading of ["## Install", "## Using it", "## Data and privacy", "## Development", "## Known bugs", "## Versioning", "## Credits", "## License"]) {
+for (const heading of ["## ⚙️ Quick Start & Installation", "## Using it", "## Development", "## 🤝 Credits & Acknowledgments", "## Changelog", "## License"]) {
   if (!read("README.md").includes(heading)) fails.push(`README missing section: ${heading}`);
 }
 notes.push("readme: required sections present");

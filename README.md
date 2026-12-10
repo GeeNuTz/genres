@@ -1,7 +1,7 @@
 # 📦 Genres
 
 > Shows the genres of the track that is playing, in the player bar, with a click-through to the matching
-> **“The Sound of <genre>”** Spotify playlist.
+> **“The Sound of &lt;genre&gt;”** Spotify playlist.
 
 ![Player bar with the genre line](docs/screenshots/player-bar.jpg)
 
@@ -14,7 +14,7 @@ A **v2** Spicetify extension: one file, no modular runtime, no `pkg`, no stdlib.
 - **Three fallbacks deep.** MusicBrainz recording tags, then MusicBrainz artist tags, then stats.fm album
   genres. The line only appears when a source actually has something.
 - **Up to four genres** under the artist name, title-cased, in the order the source returned them.
-- **Click-through built in.** Clicking a genre opens *The Sound of <genre>*; if no playlist matches, it
+- **Click-through built in.** Clicking a genre opens *The Sound of &lt;genre&gt;*; if no playlist matches, it
   opens a search page instead.
 - **30-day cache** per artist and title, so a repeated track is instant and offline-safe.
 - **Hides when empty.** It never invents a genre or shows a placeholder.
@@ -61,7 +61,7 @@ extension only loads at startup.
 | Area | What happens |
 |---|---|
 | Player bar, under the artist | The genre line appears once a source answers |
-| Click a genre | Opens *The Sound of <genre>*, or a search page if there is no such playlist |
+| Click a genre | Opens *The Sound of &lt;genre&gt;*, or a search page if there is no such playlist |
 | Hover the row | Tooltip shows every genre, even when the line is truncated |
 | Track change | The line clears and refills for the new track |
 | No data anywhere | The line stays hidden |
@@ -148,7 +148,7 @@ gate fails if they disagree.
 
 - **[Genres (v3 module)](https://code.vexcited.com/spicetify/genres)** — Vexcited, Tetrax-10 and
   Golevka2001. The original module this port is based on: the data-source idea, the *The Sound of
-  <genre>* click-through and the grid-area placement. MIT.
+  &lt;genre&gt;* click-through and the grid-area placement. MIT.
 - **[Spicetify](https://spicetify.app)** — the Spicetify project. Runtime and extension API. Used to
   load the extension and reach the player, platform and storage APIs.
 - **[MusicBrainz](https://musicbrainz.org)** — MusicBrainz. Recording and artist tag fallback when
