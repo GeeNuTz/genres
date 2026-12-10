@@ -1,26 +1,49 @@
-# Genres
+# 📦 Genres
 
-Shows the genres of the track that is playing, in the player bar, with a click-through to the matching
-**“The Sound of <genre>”** Spotify playlist.
-
-A **v2** Spicetify extension: one file, no modular runtime, no `pkg`, no stdlib.
+> Shows the genres of the track that is playing, in the player bar, with a click-through to the matching
+> **“The Sound of <genre>”** Spotify playlist.
 
 ![Player bar with the genre line](docs/screenshots/player-bar.jpg)
 
-## What it does
+A **v2** Spicetify extension: one file, no modular runtime, no `pkg`, no stdlib.
 
-- On every track change it reads the genres for the artist — from Spotify first, because the client
-  already knows them.
-- Falls back to MusicBrainz (recording tags, then the artist's tags) and finally to stats.fm album genres.
-- Shows up to four genres under the artist name, title-cased.
-- Clicking a genre opens *The Sound of <genre>*; if no playlist matches, it opens a search page instead.
-- Caches every answer for 30 days, so a repeated track is instant and offline-safe.
-- Hides the row when no source has anything — it never invents a genre.
+## 🚀 Key Features
 
-## Install
+- **Reads the client first.** On every track change it asks Spotify for the artist's genre tags — the
+  fastest source, with no external call.
+- **Three fallbacks deep.** MusicBrainz recording tags, then MusicBrainz artist tags, then stats.fm album
+  genres. The line only appears when a source actually has something.
+- **Up to four genres** under the artist name, title-cased, in the order the source returned them.
+- **Click-through built in.** Clicking a genre opens *The Sound of <genre>*; if no playlist matches, it
+  opens a search page instead.
+- **30-day cache** per artist and title, so a repeated track is instant and offline-safe.
+- **Hides when empty.** It never invents a genre or shows a placeholder.
+- **Probes itself.** `GenresV2.probe()` and `GenresV2.diagnose()` report layout, optional APIs and what
+  each source returned for the current track.
 
-Requires [Spicetify](https://spicetify.app) **2.x** (the v2 extension system). This does **not** work on
-the v3 modular runtime, and the original v3 module does not work on v2.
+## 🖼️ Screenshots
+
+| Player bar |
+| :--- |
+| <img src="docs/screenshots/player-bar.jpg" width="480" alt="Player bar with the genre line"> |
+
+The genre line sits under the artist name; the capture shows title, artist, genre tags and Lossless.
+
+## 🛠️ Architecture & Tech Stack
+
+| Component | Technology | Purpose |
+| :--- | :--- | :--- |
+| Extension runtime | Spicetify 2.x (v2 extension system) | loads `genres.js` at Spotify startup |
+| UI | player-bar DOM row | genre line under the artist, placed by grid area with an append fallback |
+| Primary source | Spotify `queryArtistOverview` (GraphQL) | the artist's own genre tags from the running client |
+| Fallback sources | MusicBrainz, stats.fm | recording and artist tags, then album genres |
+| Cache | `Spicetify.LocalStorage` (`genres:v1`) | 30-day answers per artist and title |
+| Diagnostics | `GenresV2.probe()` / `GenresV2.diagnose()` | optional APIs, bar and grid detection, last render, per-source answers |
+| Tooling | Node.js ≥ 18 | tests and the publish gate |
+
+## ⚙️ Quick Start & Installation
+
+Requires [Spicetify](https://spicetify.app) 2.x with the v2 extension system.
 
 ```bash
 cp genres.js ~/.config/spicetify/Extensions/genres.js
@@ -28,10 +51,20 @@ spicetify config extensions genres.js
 spicetify apply
 ```
 
-Then **fully quit Spotify and reopen it**. Applying while the client runs patches the files but the
-extension only loads at startup — that is, by far, the most common reason for "nothing shows up".
+On Windows the extensions folder is `%appdata%\spicetify\Extensions\`.
 
-Windows: `%appdata%\spicetify\Extensions\`.
+Then **fully quit Spotify and reopen it**. Applying while the client runs patches the files, but the
+extension only loads at startup.
+
+## Using it
+
+| Area | What happens |
+|---|---|
+| Player bar, under the artist | The genre line appears once a source answers |
+| Click a genre | Opens *The Sound of <genre>*, or a search page if there is no such playlist |
+| Hover the row | Tooltip shows every genre, even when the line is truncated |
+| Track change | The line clears and refills for the new track |
+| No data anywhere | The line stays hidden |
 
 ## Compatibility
 
@@ -48,21 +81,10 @@ is the only hard requirement; everything else is probed and has a fallback:
 | the info column's grid has `title`/`quality` areas | the row is appended as a full-width line instead of a grid item |
 | the `songchange` event fires | a 1.5 s poll detects track changes too |
 
-If the row does not appear, that is the machine-specific part: open DevTools (`Ctrl+Shift+I`) and run
-`GenresV2.probe()`. It reports the Spicetify version, which optional APIs were detected, whether the
-bar, info container, grid and row were found, the row's measured size (a zero height means the theme is
-clipping it) and what was last rendered. `GenresV2.diagnose()` reports what each of the four sources
-returns for the current track.
-
-## Using it
-
-| Area | What happens |
-|---|---|
-| Player bar, under the artist | The genre line appears once a source answers |
-| Click a genre | Opens *The Sound of <genre>*, or a search page if there is no such playlist |
-| Hover the row | Tooltip shows every genre, even when the line is truncated |
-| Track change | The line clears and refills for the new track |
-| No data anywhere | The line stays hidden |
+If the row does not appear, open DevTools (`Ctrl+Shift+I`) and run `GenresV2.probe()`. It reports the
+Spicetify version, which optional APIs were detected, whether the bar, info container, grid and row were
+found, the row's measured size (a zero height means the theme is clipping it) and what was last
+rendered. `GenresV2.diagnose()` reports what each of the four sources returns for the current track.
 
 ## Sources, in order
 
@@ -73,12 +95,8 @@ returns for the current track.
 | 3 | MusicBrainz artist | tags for the artist entry | ~1 request/second |
 | 4 | stats.fm album | album genres, coarser (`Pop`, `Electronic`) | one search + one album call |
 
-Each answer is cached per artist + title for 30 days in Spicetify local storage (`genres:v1`).
-
-## Meaning of numbers
-
-The UI shows no counters. The only number that matters is the **four-tag cap**: up to four genres are
-displayed, in the order the source returned them. Cached answers are dropped after 30 days.
+Each answer is cached per artist and title for 30 days in Spicetify local storage (`genres:v1`). Up to
+four genres are displayed, in the order the source returned them; the UI shows no counters.
 
 ## Known bugs and limits
 
@@ -105,7 +123,7 @@ displayed, in the order the source returned them. Cached answers are dropped aft
 | `api.stats.fm` | only if both above have nothing | album genres |
 | Spotify search (`api.spotify.com/v1/search`) | only when you click a genre | resolve *The Sound of …* |
 
-Nothing else leaves the machine. No account, no analytics, no server of our own, no write access to
+Nothing else leaves the machine. No account, no analytics, no server of its own, no write access to
 anything.
 
 ## Development
@@ -123,24 +141,27 @@ The extension runs against a mock `Spicetify` in Node — no Spotify and no brow
 
 ## Versioning
 
-`1.3.3` is the current base build. `genres.js` carries `VERSION`, mirrored in `version.json` and the top
-of `CHANGELOG.md`; the publish gate fails if they disagree.
+`genres.js` carries `VERSION`, mirrored in `version.json` and the top of `CHANGELOG.md`; the publish
+gate fails if they disagree.
 
-## Credits & thanks
+## 🤝 Credits & Acknowledgments
 
-Ported from the Spicetify **v3 “Genres” module** by **Vexcited**, **Tetrax-10** and **Golevka2001** —
-[code.vexcited.com/spicetify/genres](https://code.vexcited.com/spicetify/genres), MIT licensed. The
-data-source idea, the “The Sound of <genre>” click-through and the grid-area placement are theirs.
+- **[Genres (v3 module)](https://code.vexcited.com/spicetify/genres)** — Vexcited, Tetrax-10 and
+  Golevka2001. The original module this port is based on: the data-source idea, the *The Sound of
+  <genre>* click-through and the grid-area placement. MIT.
+- **[Spicetify](https://spicetify.app)** — the Spicetify project. Runtime and extension API. Used to
+  load the extension and reach the player, platform and storage APIs.
+- **[MusicBrainz](https://musicbrainz.org)** — MusicBrainz. Recording and artist tag fallback when
+  Spotify has no genres.
+- **[stats.fm](https://stats.fm)** — stats.fm. Album-genre fallback when both Spotify and MusicBrainz
+  have nothing.
 
-This v2 port: **GeeNuTz**.
-
-## Changelog
-
-See [CHANGELOG.md](CHANGELOG.md).
-
-Thanks to Vexcited and the Genres v3 contributors for the original module and its MIT licence, and to
-MusicBrainz and stats.fm for the fallback data that keeps the row honest when Spotify has no answer.
+The v2 port and its changes are part of this repository.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [`LICENSE`](LICENSE).
+
+## Changelog
+
+Every release is listed in [`CHANGELOG.md`](CHANGELOG.md).

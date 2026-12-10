@@ -1,13 +1,13 @@
 # Changelog
 
-## 1.3.4 — 2026-11-29
+## [1.3.4] - 2026-11-29
 
 ### Changed
 - **README screenshot replaced with a real capture.** The previous hero image was a mock; the new
   one is the actual player-bar line (title, artist, genre tags, Lossless) from the running client.
 - No code change.
 
-## 1.3.3 — 2026-11-11
+## [1.3.3] - 2026-11-11
 
 ### Fixed
 - **Blank row on clients where 1.3.2 did nothing.** The load guard no longer requires
@@ -31,14 +31,14 @@
   the bar/container/grid/row were found — the fastest way to debug a machine-specific failure.
 - `prettify()` is Unicode-aware.
 
-## 1.3.2 — 2026-11-09
+## [1.3.2] - 2026-11-09
 
 ### Changed
 - Genre row typography tightened so it reads as metadata, not a second artist line: 11 px, 1.3 line
   height, 85% opacity, 2 px top margin, ellipsis when it does not fit.
 - Hover shows the full list in a tooltip and underlines only the hovered genre.
 
-## 1.3.1 — 2026-11-09
+## [1.3.1] - 2026-11-09
 
 ### Added
 - **MusicBrainz artist-tag fallback** — for artists whose recordings are untagged but who have an artist
@@ -47,7 +47,7 @@
   `{ track, artist, spotify, musicbrainz, musicbrainzArtist, statsfm }`. No more guessing which path
   returned nothing.
 
-## 1.3.0 — 2026-11-09
+## [1.3.0] - 2026-11-09
 
 ### Added
 - **Spotify artist genres as the first source.** The client already exposes them through
@@ -55,7 +55,7 @@
   but nothing in this extension. No third-party request, no rate limit, instant.
 - Source order is now Spotify → MusicBrainz (recording, then artist tags) → stats.fm (album).
 
-## 1.2.0 — 2026-11-09
+## [1.2.0] - 2026-11-09
 
 ### Added
 - **stats.fm fallback.** When MusicBrainz has no tags for a recording, the extension looks the album up
@@ -69,7 +69,7 @@ absent from tracks — genres live on the **album**, and read as `["Pop", "Music
 finer tags per recording (`Ambient · Deep House · Downtempo · Electronic` for the track we compared).
 So stats.fm is the safety net, not the source.
 
-## 1.1.0 — 2026-11-09
+## [1.1.0] - 2026-11-09
 
 ### Fixed
 - **Genres were landing above the title and shifting the whole player row.** Ported the v3 layout
@@ -78,7 +78,7 @@ So stats.fm is the safety net, not the source.
   artist, above the quality badge, without moving anything else.
 - Falls back to appending when the container has no grid areas, so it still shows something.
 
-## 1.0.1 — 2026-11-09
+## [1.0.1] - 2026-11-09
 
 ### Fixed
 - Container detection on current clients: falls back to walking up from the artist link in the player
@@ -87,7 +87,7 @@ So stats.fm is the safety net, not the source.
 - Console breadcrumbs: `genre row injected`, `now-playing info container not found — retrying`,
   so a silent failure is impossible to misread.
 
-## 1.0.0 — 2026-11-09
+## [1.0.0] - 2026-11-09
 
 First v2 release. Port of the v3 module (MIT).
 
