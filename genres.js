@@ -14,7 +14,7 @@
   "use strict";
 
   const TAG = "[Genres]";
-  const VERSION = "1.4.1";
+  const VERSION = "1.5.0";
   const CACHE_KEY = "genres:v1";
   const TTL = 30 * 86400000;
   const EMPTY_TTL = 86400000;
@@ -562,164 +562,257 @@
   }
 
   boot();
-})();
-
-// ---------------------------------------------------------------- update card
-// Checks the repository for a newer build and asks what to do — "Update now" swaps
-// this instance for the new one in the running client; "Later" hides that version.
-// The daily systemd/launchd/Task-Scheduler timer writes the same file to disk, so the
-// next launch is already current either way.
-(function GenresUpdate() {
-  "use strict";
-  const TAG = "[Genres·update]";
-  const REPO = "GeeNuTz/genres";
-  const FILE = "genres.js";
-  const NOTES = "CHANGELOG.md";
-  const RAW = "https://raw.githubusercontent.com/" + REPO + "/main/";
-  const PAGE = "https://github.com/" + REPO + "/releases";
-  const CHECK_EVERY = 6 * 3600 * 1000;
-  const KEY_SEEN = "genres:updateSeen:v2";
-  const KEY_CHECKED = "genres:updateChecked:v2";
-
-  const ls = {
-    get(k) { try { return window.Spicetify?.LocalStorage?.get(k) ?? localStorage.getItem(k); } catch { return null; } },
-    set(k, v) { try { if (window.Spicetify?.LocalStorage?.set) { window.Spicetify.LocalStorage.set(k, v); } else { localStorage.setItem(k, v); } } catch {} },
-  };
-
-  const ver = (v) => String(v).split(".").map((n) => parseInt(n, 10) || 0);
-  function newer(a, b) {
-    const x = ver(a), y = ver(b);
-    for (let i = 0; i < Math.max(x.length, y.length); i++) {
-      const d = (x[i] || 0) - (y[i] || 0);
-      if (d) return d > 0;
-    }
-    return false;
-  }
-
-  async function text(url) {
-    const r = await fetch(url, { cache: "no-store" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    return r.text();
-  }
-
-  function notesFor(md, version) {
-    const head = new RegExp("^## \\[?" + version.replace(/\./g, "\\.") + "\\]?[^\\n]*$", "m");
-    const m = head.exec(md);
-    if (!m) return [];
-    const rest = md.slice(m.index + m[0].length);
-    const next = rest.search(/^## /m);
-    const body = next === -1 ? rest : rest.slice(0, next);
-    return body.split("\n")
-      .map((l) => l.replace(/^###\s*/, "").trim())
-      .filter((l) => l && !/^[🚀🐛🔌🛠️🤝]/.test(l))
-      .map((l) => l.replace(/^[-*]\s*/, "").replace(/\*\*/g, ""))
-      .slice(0, 6);
-  }
-
-  function el(tag, style, textContent) {
-    const n = document.createElement(tag);
-    if (style) Object.assign(n.style, style);
-    if (textContent != null) n.textContent = textContent;
-    return n;
-  }
-
-  function show(version, notes) {
-    const old = document.getElementById("genres-update-card");
-    if (old) old.remove();
-
-    const overlay = el("div", {
-      position: "fixed", inset: "0", zIndex: 99999, display: "flex",
-      alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,.55)",
-      fontFamily: "inherit",
-    });
-    overlay.id = "genres-update-card";
-
-    const card = el("div", {
-      width: "min(440px, 92vw)", background: "#14161c", color: "#f2f5f9",
-      borderRadius: "14px", padding: "20px 22px", boxShadow: "0 24px 60px rgba(0,0,0,.55)",
-      border: "1px solid rgba(255,255,255,.08)",
-    });
-
-    const title = el("div", { fontSize: "19px", fontWeight: "700", color: "#5cf2a8", marginBottom: "2px" },
-      "Genres " + version + " is out");
-    const sub = el("div", { opacity: ".7", fontSize: "12px", marginBottom: "12px" },
-      "You are running " + (window.GenresV2?.version || "?") + ".");
-
-    card.appendChild(title);
-    card.appendChild(sub);
-
-    if (notes.length) {
-      const list = el("div", { fontSize: "13px", lineHeight: "1.5", marginBottom: "14px", color: "#cfd6e2" });
-      for (const n of notes) {
-        const row = el("div", { marginBottom: "5px" }, "• " + n);
-        list.appendChild(row);
-      }
-      card.appendChild(list);
-    }
-
-    const buttons = el("div", { display: "flex", gap: "8px", justifyContent: "flex-end", marginTop: "6px" });
-
-    const later = el("button", {
-      padding: "7px 14px", borderRadius: "8px", border: "1px solid rgba(255,255,255,.18)",
-      background: "transparent", color: "#cfd6e2", cursor: "pointer", fontSize: "13px",
-    }, "Later");
-    later.onclick = () => { ls.set(KEY_SEEN, version); overlay.remove(); };
-
-    const openBtn = el("button", {
-      padding: "7px 14px", borderRadius: "8px", border: "1px solid rgba(255,255,255,.18)",
-      background: "transparent", color: "#cfd6e2", cursor: "pointer", fontSize: "13px",
-    }, "Release notes");
-    openBtn.onclick = () => { try { window.open(PAGE, "_blank"); } catch {} };
-
-    const now = el("button", {
-      padding: "7px 16px", borderRadius: "8px", border: "0", background: "#5cf2a8",
-      color: "#08120c", cursor: "pointer", fontSize: "13px", fontWeight: "700",
-    }, "Update now");
-    now.onclick = async () => {
-      now.textContent = "Updating…";
-      now.disabled = true;
-      try {
-        const src = await text(RAW + FILE);
-        try { window.GenresV2?.stop?.(); } catch {}
-        (0, eval)(src);
-        ls.set(KEY_SEEN, version);
-        overlay.remove();
-        try { window.Spicetify?.showNotification?.("Genres " + version + " loaded — the updater writes it to disk for next launch", false); } catch {}
-      } catch (e) {
-        now.textContent = "Update failed — try later";
-        console.warn(TAG, "update failed", e);
-        setTimeout(() => overlay.remove(), 2500);
-      }
+  // ---------------------------------------------------------------- update card
+  // Same shape as the Listening Stats updater dialog: title, release notes rendered from
+  // CHANGELOG.md, the update command with a Copy button, a link to the release, and a
+  // snooze ("Later"). "Update now" is this project's addition.
+  (function UpdateCard() {
+    "use strict";
+    const RAW = "https://raw.githubusercontent.com/GeeNuTz/genres/main/";
+    const PAGE = "https://github.com/GeeNuTz/genres/releases";
+    const CHECK_EVERY = 6 * 3600 * 1000;
+    const SNOOZE_MS = 3 * 86400000;
+    const KEY_SEEN = "genres:updateCard:seen";
+    const KEY_CHECKED = "genres:updateCard:checked";
+    const KEY_SNOOZE = "genres:updateCard:snooze";
+    const CMD = 'curl -fsSL https://raw.githubusercontent.com/GeeNuTz/genres/main/genres.js -o ~/.config/spicetify/Extensions/genres.js';
+    const ls = {
+      get(k) { try { return window.Spicetify?.LocalStorage?.get(k) ?? localStorage.getItem(k); } catch { return null; } },
+      set(k, v) { try { if (window.Spicetify?.LocalStorage?.set) window.Spicetify.LocalStorage.set(k, v); else localStorage.setItem(k, v); } catch {} },
     };
+    const parts = (v) => String(v).split(".").map((n) => parseInt(n, 10) || 0);
+    function newer(a, b) {
+      const x = parts(a), y = parts(b);
+      for (let i = 0; i < Math.max(x.length, y.length); i++) {
+        const d = (x[i] || 0) - (y[i] || 0);
+        if (d) return d > 0;
+      }
+      return false;
+    }
+    async function text(url) {
+      const r = await fetch(url, { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
+    }
 
-    buttons.appendChild(openBtn);
-    buttons.appendChild(later);
-    buttons.appendChild(now);
-    card.appendChild(buttons);
-    overlay.appendChild(card);
-    overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
-    document.body.appendChild(overlay);
-  }
+    // Minimal markdown: headings, bullets, paragraphs, inline code and bold.
+    function inline(s) {
+      const frag = document.createDocumentFragment();
+      const re = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+      let last = 0, m;
+      while ((m = re.exec(s))) {
+        if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+        const tok = m[0];
+        if (tok.startsWith("**")) {
+          const b = document.createElement("strong");
+          b.textContent = tok.slice(2, -2);
+          frag.appendChild(b);
+        } else {
+          const c = document.createElement("code");
+          c.textContent = tok.slice(1, -1);
+          frag.appendChild(c);
+        }
+        last = m.index + tok.length;
+      }
+      if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+      return frag;
+    }
+    function renderNotes(md) {
+      const host = document.createElement("div");
+      host.className = "su-notes";
+      for (const rawLine of md.split("\n")) {
+        const line = rawLine.trim();
+        if (!line) continue;
+        const h = line.match(/^(#{2,4})\s+(.*)$/);
+        const li = line.match(/^[-*]\s+(.*)$/);
+        if (h) {
+          const tag = h[1].length >= 4 ? "h4" : "h3";
+          const node = document.createElement(tag);
+          node.appendChild(inline(h[2]));
+          host.appendChild(node);
+        } else if (li) {
+          let ul = host.lastElementChild;
+          if (!ul || ul.tagName !== "UL") { ul = document.createElement("ul"); host.appendChild(ul); }
+          const item = document.createElement("li");
+          item.appendChild(inline(li[1]));
+          ul.appendChild(item);
+        } else {
+          const p = document.createElement("p");
+          p.appendChild(inline(line));
+          host.appendChild(p);
+        }
+      }
+      return host;
+    }
 
-  async function check() {
-  if (typeof document === "undefined" || typeof document.createElement !== "function" || !document.body) return;
-    const current = window.GenresV2?.version;
-    if (!current) return;
-    const last = parseInt(ls.get(KEY_CHECKED) || "0", 10) || 0;
-    if (Date.now() - last < CHECK_EVERY) return;
-    ls.set(KEY_CHECKED, String(Date.now()));
-    try {
-      const src = await text(RAW + FILE);
-      const m = src.match(/VERSION\s*=\s*"([0-9.]+)"/);
-      if (!m || !newer(m[1], current)) return;
-      const version = m[1];
-      if (ls.get(KEY_SEEN) === version) return;
-      const notes = notesFor(await text(RAW + NOTES).catch(() => ""), version);
-      show(version, notes);
-    } catch (e) { console.warn(TAG, "check failed", e); }
-  }
+    function styles() {
+      if (document.getElementById("su-card-style")) return;
+      const s = document.createElement("style");
+      s.id = "su-card-style";
+      s.textContent = `
+        .su-update{position:fixed;inset:0;margin:auto;width:min(560px,calc(100vw - 48px));max-height:calc(100vh - 64px);
+          padding:20px;border:0;border-radius:12px;background:#1b1d24;color:#eef1f6;
+          box-shadow:0 24px 64px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px;z-index:99999}
+        .su-update::backdrop{background:rgba(0,0,0,.55)}
+        .su-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+        .su-head h2{margin:0;font-size:20px;letter-spacing:-.02em;color:#5cf2a8}
+        .su-close{background:transparent;border:0;color:#cfd6e2;cursor:pointer;font-size:18px;line-height:1;padding:4px 6px;border-radius:6px}
+        .su-close:hover{background:rgba(255,255,255,.08)}
+        .su-notes{flex:1 1 auto;min-height:0;overflow-y:auto;max-width:70ch;font-size:13px;line-height:1.55;color:#cfd6e2}
+        .su-notes h3{margin:10px 0 4px;font-size:14px;color:#eef1f6}
+        .su-notes h4{margin:8px 0 4px;font-size:13px;color:#eef1f6}
+        .su-notes ul{margin:4px 0 8px;padding-left:18px}
+        .su-notes li{margin:2px 0}
+        .su-notes code{background:#242732;padding:1px 5px;border-radius:4px;font-size:12px}
+        .su-muted{color:#8b93a3;font-size:12px;margin:0}
+        .su-foot{display:grid;gap:8px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1)}
+        .su-cmd{display:flex;align-items:center;gap:8px;min-width:0}
+        .su-cmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;padding:8px 10px;border-radius:6px;background:#242732;font-size:11px}
+        .su-btn{border:1px solid rgba(255,255,255,.18);background:transparent;color:#cfd6e2;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:12px}
+        .su-btn:hover{background:rgba(255,255,255,.06)}
+        .su-primary{border:0;background:#5cf2a8;color:#08120c;font-weight:700}
+        .su-actions{display:flex;gap:8px;justify-content:flex-end}
+        .su-link{color:#5cf2a8;font-size:12px;text-decoration:none}
+      `;
+      document.head.appendChild(s);
+    }
 
-  try { window.GenresUpdateCheck = check; } catch {}
-  setTimeout(check, 8000);
-  setInterval(check, CHECK_EVERY);
-})();
+    function copy(value) {
+      try {
+        const api = window.Spicetify?.Platform?.ClipboardAPI;
+        if (api?.copy) api.copy(value); else navigator.clipboard?.writeText(value);
+        window.Spicetify?.showNotification?.("Copied. Paste it in a terminal.", false);
+      } catch (e) {}
+    }
+
+    function show(version, notes) {
+      styles();
+      document.querySelector(".su-update")?.remove();
+      const dlg = document.createElement("dialog");
+      dlg.className = "su-update";
+
+      const head = document.createElement("div");
+      head.className = "su-head";
+      const h2 = document.createElement("h2");
+      h2.textContent = "Genres " + version + " is out";
+      const close = document.createElement("button");
+      close.className = "su-close";
+      close.type = "button";
+      close.setAttribute("aria-label", "Close");
+      close.textContent = "✕";
+      head.appendChild(h2); head.appendChild(close);
+
+      const notesEl = notes && notes.trim() ? renderNotes(notes) : document.createElement("div");
+      if (!notes || !notes.trim()) notesEl.textContent = "No notes for this release.";
+
+      const foot = document.createElement("div");
+      foot.className = "su-foot";
+      const hint = document.createElement("p");
+      hint.className = "su-muted";
+      hint.textContent = "To update, run this in a terminal, then restart Spotify:";
+      const cmdRow = document.createElement("div");
+      cmdRow.className = "su-cmd";
+      const code = document.createElement("code");
+      code.textContent = CMD;
+      const copyBtn = document.createElement("button");
+      copyBtn.className = "su-btn";
+      copyBtn.type = "button";
+      copyBtn.textContent = "Copy";
+      copyBtn.onclick = () => copy(CMD);
+      cmdRow.appendChild(code); cmdRow.appendChild(copyBtn);
+
+      const link = document.createElement("a");
+      link.className = "su-link";
+      link.href = PAGE;
+      link.target = "_blank";
+      link.rel = "noreferrer noopener";
+      link.textContent = "Open the release on GitHub";
+
+      const actions = document.createElement("div");
+      actions.className = "su-actions";
+      const later = document.createElement("button");
+      later.className = "su-btn";
+      later.type = "button";
+      later.textContent = "Later";
+      const now = document.createElement("button");
+      now.className = "su-btn su-primary";
+      now.type = "button";
+      now.textContent = "Update now";
+
+      const dismiss = () => {
+        ls.set(KEY_SEEN, version);
+        ls.set(KEY_SNOOZE, String(Date.now() + SNOOZE_MS));
+        try { dlg.close(); } catch {}
+        dlg.remove();
+      };
+      close.onclick = dismiss;
+      later.onclick = dismiss;
+      dlg.addEventListener("cancel", (e) => { e.preventDefault(); dismiss(); });
+      dlg.addEventListener("click", (e) => {
+        const r = dlg.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dismiss();
+      });
+
+      now.onclick = async () => {
+        now.disabled = true;
+        now.textContent = "Updating…";
+        try {
+          const src = await text(RAW + "genres.js");
+          const api = window["GenresV2"];
+          if (api && typeof api.stop === "function") {
+            api.stop();
+            (0, eval)(src);
+            ls.set(KEY_SEEN, version);
+            window.Spicetify?.showNotification?.("Genres " + version + " loaded", false);
+            dlg.remove();
+          } else {
+            now.textContent = "Restart Spotify to finish";
+            ls.set(KEY_SEEN, version);
+            setTimeout(() => { try { dlg.close(); } catch {} dlg.remove(); }, 2200);
+          }
+        } catch (e) {
+          now.textContent = "Update failed — try later";
+          setTimeout(() => { now.disabled = false; now.textContent = "Update now"; }, 2500);
+        }
+      };
+
+      actions.appendChild(later); actions.appendChild(now);
+      foot.appendChild(hint); foot.appendChild(cmdRow); foot.appendChild(link); foot.appendChild(actions);
+      dlg.appendChild(head); dlg.appendChild(notesEl); dlg.appendChild(foot);
+      document.body.appendChild(dlg);
+      try { dlg.showModal(); } catch { dlg.setAttribute("open", ""); }
+    }
+
+    async function check() {
+      if (typeof document === "undefined" || typeof document.createElement !== "function" || !document.body) return;
+      const last = parseInt(ls.get(KEY_CHECKED) || "0", 10) || 0;
+      if (Date.now() - last < CHECK_EVERY) return;
+      ls.set(KEY_CHECKED, String(Date.now()));
+      const snoozeUntil = parseInt(ls.get(KEY_SNOOZE) || "0", 10) || 0;
+      if (Date.now() < snoozeUntil) return;
+      try {
+        const src = await text(RAW + "genres.js");
+        const m = src.match(/VERSION\s*=\s*"([0-9.]+)"/);
+        if (!m || !newer(m[1], VERSION)) return;
+        if (ls.get(KEY_SEEN) === m[1]) return;
+        const md = await text(RAW + "CHANGELOG.md").catch(() => "");
+        const lines = md.split("\n");
+        const at = lines.findIndex((l) => /^## /.test(l) && l.indexOf(m[1]) !== -1);
+        let section = "";
+        if (at !== -1) {
+          const rest = lines.slice(at + 1);
+          const nextAt = rest.findIndex((l) => /^## /.test(l));
+          section = (nextAt === -1 ? rest : rest.slice(0, nextAt)).join("\n");
+        }
+        show(m[1], section);
+      } catch (e) {}
+    }
+
+    try { window.GenresUpdateCheck = check; } catch {}
+    setTimeout(check, 10000);
+    setInterval(check, CHECK_EVERY);
+  })();
+
+  })();
+
+

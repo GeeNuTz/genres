@@ -1,6 +1,6 @@
 {
   "name": "spicetify-genres-v2",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "private": true,
   "description": "Show the playing track's genres in the player bar (v2 port of the Spicetify v3 Genres module)",
   "license": "MIT",

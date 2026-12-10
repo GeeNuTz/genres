@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.5.0] - 2026-12-10
+
+### 🚀 Upgrades & New Features
+- **The update dialog now follows the Listening Stats pattern.** Release notes are rendered from the changelog with
+  their headings and bullets, the terminal command sits in a copyable block, "Open the release on GitHub" is a link
+  at the bottom, and *Later* snoozes the prompt for three days.
+- Esc, the ✕ button, and a click outside the dialog all dismiss it.
+
+### 🐛 Bug Fixes & Corrections
+- Release-note extraction used a hand-built regular expression that never matched a bracketed heading; it now scans
+  the changelog for the heading containing the version.
+
+### 🔌 Addons & Extensions
+- Nothing new.
+
+### 🛠️ Maintenance & Refactoring
+- The Command/Copy helper uses `Spicetify.Platform.ClipboardAPI` when present, with the clipboard API as fallback.
+
+### 🤝 Credits & Acknowledgments
+- **Listening Stats (Xndr2)** — the dialog structure, the command-with-Copy block and the snooze behaviour are taken
+  from its updater, which is the pattern this project now follows.
+
 ## [1.4.1] - 2026-12-10
 
 ### 🐛 Bug Fixes & Corrections

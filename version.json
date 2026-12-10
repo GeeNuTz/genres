@@ -1,6 +1,6 @@
 {
-  "version": "1.4.1",
+  "version": "1.5.0",
   "date": "2026-12-10",
   "url": "https://code.vexcited.com/spicetify/genres",
-  "notes": "Update check no longer runs where there is no DOM (tests/CI)."
+  "notes": "Update dialog rebuilt in the Listening Stats pattern."
 }
